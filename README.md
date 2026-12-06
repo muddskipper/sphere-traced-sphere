@@ -33,8 +33,7 @@ At the top of the file:
 
 ## Background
 
-This was my first real shader. None of the ideas are mine. I worked through other people's articles and papers, and used AI a lot to help plan it and figure out why things broke. I wrote up the whole process on [my blog](https://henryo.net/blog/glass-sphere-shader/) (it asks you to verify you're human once).
-
+This was my first real shader. None of the ideas are mine. I worked through other people's articles and papers, and used AI a lot to help plan it and figure out why things broke. I wrote up the whole process on [my blog](https://henryo.net/blog/glass-sphere-shader/)
 ## Sources
 
 - Jamie Wong, [Ray Marching and Signed Distance Functions](https://jamie-wong.com/2016/07/15/ray-marching-signed-distance-functions/)
