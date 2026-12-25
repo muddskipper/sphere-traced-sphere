@@ -1,82 +1,89 @@
-#define tries 100
-#define too_far 30.0
-#define touching 0.001
-#define bend 1.55
+// glass sphere sitting over a checkerboard.
+// sphere tracing (Hart, 1996), Schlick fresnel, refract() does the snell stuff.
 
-float ball(vec3 p)
+float sd(vec3 p)
 {
     return length(p) - 1.0;
 }
 
-vec3 which_way(vec3 p)
+// tetrahedral normal, cheaper than 6 taps and it doesn't band
+vec3 normalAt(vec3 p)
 {
-    vec2 tiny = vec2(0.001, 0.0);
-    float x = ball(p + tiny.xyy) - ball(p - tiny.xyy);
-    float y = ball(p + tiny.yxy) - ball(p - tiny.yxy);
-    float z = ball(p + tiny.yyx) - ball(p - tiny.yyx);
-    return normalize(vec3(x, y, z));
+    vec2 h = vec2(1.0, -1.0) * 0.5773 * 0.001;
+    return normalize(h.xyy * sd(p + h.xyy) +
+                     h.yxy * sd(p + h.yxy) +
+                     h.yyx * sd(p + h.yyx) +
+                     h.xxx * sd(p + h.xxx));
 }
 
-float walk(vec3 from, vec3 dir, float side)
+// walk the ray until we're basically touching something.
+// dir 1 = outside the ball, -1 = inside (flips sd so the step stays positive)
+float march(vec3 ro, vec3 rd, float dir)
 {
-    float gone = 0.0;
-    for (int i = 0; i < tries; i++)
+    float t = 0.0;
+    for (int i = 0; i < 128; i++)
     {
-        float gap = ball(from + dir * gone) * side;
-        if (gap < touching) return gone;
-        gone += gap;
-        if (gone > too_far) break;
+        float d = sd(ro + rd * t) * dir;
+        if (d < 0.001) return t;
+        t += d;
+        if (t > 40.0) break;      // nothing out here
     }
     return -1.0;
 }
 
-vec3 world(vec3 from, vec3 dir)
+vec3 sky(vec3 d)
 {
-    if (dir.y < -0.001)
-    {
-        float reach = (-1.0 - from.y) / dir.y;
-        vec2 spot = (from + dir * reach).xz;
-        float odd = mod(floor(spot.x) + floor(spot.y), 2.0);
-        vec3 tile = mix(vec3(0.15), vec3(0.9), odd);
-        return tile * exp(-0.03 * reach);
-    }
-    float high = clamp(dir.y, 0.0, 1.0);
-    return mix(vec3(0.8, 0.9, 1.0), vec3(0.2, 0.45, 0.9), sqrt(high));
+    return mix(vec3(0.8, 0.9, 1.0), vec3(0.2, 0.45, 0.9), sqrt(clamp(d.y, 0.0, 1.0)));
 }
 
-void mainImage(out vec4 pixel, in vec2 where)
+vec3 look(vec3 ro, vec3 rd)
 {
-    vec2 uv = (where - 0.5 * iResolution.xy) / iResolution.y;
-    float spin = iTime * 0.3;
-    vec3 cam = vec3(sin(spin) * 4.0, 1.0, cos(spin) * 4.0);
-    vec3 ahead = normalize(-cam);
-    vec3 right = normalize(cross(vec3(0, 1, 0), ahead));
-    vec3 up = cross(ahead, right);
-    vec3 look = normalize(ahead * 1.5 + right * uv.x + up * uv.y);
-    float dist = walk(cam, look, 1.0);
-    if (dist < 0.0)
+    if (rd.y > -0.001) return sky(rd);
+
+    float t = (-1.0 - ro.y) / rd.y;
+    vec3 p = ro + rd * t;
+    float c = mod(floor(p.x) + floor(p.z), 2.0);
+    return mix(vec3(0.15), vec3(0.9), c) * exp(-0.03 * t);
+}
+
+void mainImage(out vec4 fragColor, in vec2 fragCoord)
+{
+    vec2 uv = (2.0 * fragCoord - iResolution.xy) / iResolution.y;
+
+    float a = iTime * 0.3;
+    vec3 ro = vec3(4.0 * sin(a), 1.0, 4.0 * cos(a));
+    vec3 fw = normalize(-ro);
+    vec3 rt = normalize(cross(vec3(0.0, 1.0, 0.0), fw));
+    vec3 up = cross(fw, rt);
+    vec3 rd = normalize(fw * 1.5 + uv.x * rt + uv.y * up);
+
+    vec3 col = look(ro, rd);
+
+    float t = march(ro, rd, 1.0);
+    if (t > 0.0)
     {
-        pixel = vec4(pow(world(cam, look), vec3(0.4545)), 1.0);
-        return;
+        vec3 p = ro + rd * t;
+        vec3 n = normalAt(p);
+
+        vec3 mirror = look(p, reflect(rd, n));
+
+        // enter the glass, then march from just under the skin so we
+        // don't instantly re-hit the same surface
+        vec3 rin = refract(rd, n, 1.0 / 1.45);
+        vec3 q = p - n * 0.003;
+        float tin = march(q, rin, -1.0);
+
+        vec3 p2 = q + rin * tin;
+        vec3 n2 = -normalAt(p2);
+        vec3 rout = refract(rin, n2, 1.45);
+        if (dot(rout, rout) < 1e-4) rout = reflect(rin, n2);   // total internal reflection
+
+        // per-channel absorption over the path length inside
+        vec3 glass = look(p2, rout) * exp(-tin * vec3(0.10, 0.03, 0.05));
+
+        float f = 0.04 + 0.96 * pow(1.0 - max(dot(n, -rd), 0.0), 5.0);
+        col = mix(glass, mirror, f);
     }
-    vec3 hit = cam + look * dist;
-    vec3 face = which_way(hit);
-    vec3 bounced = world(hit, reflect(look, face));
-    vec3 inward = refract(look, face, 1.0 / bend);
-    vec3 start = hit - face * touching * 3.0;
-    float thick = walk(start, inward, -1.0);
-    vec3 through = world(hit, inward);
-    if (thick >= 0.0)
-    {
-        vec3 back = start + inward * thick;
-        vec3 back_face = -which_way(back);
-        vec3 outward = refract(inward, back_face, bend);
-        if (dot(outward, outward) < 0.0001) outward = reflect(inward, back_face);
-        through = world(back, outward);
-        through *= exp(-thick * vec3(0.10, 0.03, 0.05));
-    }
-    float straight = clamp(dot(-look, face), 0.0, 1.0);
-    float shine = 0.04 + 0.96 * pow(1.0 - straight, 5.0);
-    vec3 color = mix(through, bounced, shine);
-    pixel = vec4(pow(color, vec3(0.4545)), 1.0);
+
+    fragColor = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
 }

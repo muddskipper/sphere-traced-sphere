@@ -12,24 +12,24 @@ Go to [shadertoy.com/new](https://www.shadertoy.com/new), paste [`glass_sphere.f
 
 There are no 3D models. For every pixel, the code fires a ray out of the camera and works out what it hits.
 
-`ball()` is a signed distance function (SDF). It tells you how far any point is from the surface of the sphere: negative inside, zero on the surface, positive outside. `walk()` uses that to sphere trace. It moves the ray forward by exactly that distance, over and over, until it's touching the surface or has gone too far. `which_way()` gets the surface normal from how the SDF changes around a point.
+`sd()` is a signed distance function (SDF). It tells you how far any point is from the surface of the sphere: negative inside, zero on the surface, positive outside. `march()` uses that to sphere trace. It moves the ray forward by exactly that distance, over and over, until it's touching the surface or has gone too far. `normalAt()` gets the surface normal from how the SDF changes around a point.
 
 When a ray hits the glass, part of it bounces off with `reflect()` and part of it bends in with `refract()`. The bent ray walks through the inside of the ball to the back wall and bends again on the way out, so the ball works like a lens and flips the floor upside down. If it hits the inside at too shallow an angle to get out (total internal reflection), it bounces back instead.
 
 Light that goes through gets dimmer the more glass it crosses (Beer-Lambert absorption, with red absorbed the most, so the middle has a faint blue-green tint). Schlick's Fresnel approximation sets how much of each pixel is reflection and how much is the view through the glass: about 4% reflection head-on, almost all of it at the edges.
 
-`world()` draws everything that isn't the ball: a checkered floor that fades with distance, and a sky gradient.
+`look()` draws everything that isn't the ball: a checkered floor that fades with distance, and a gradient from `sky()`.
 
 ## Settings
 
-At the top of the file:
+These are plain numbers in the code:
 
-| Name | Default | What it does |
+| Where | Value | What it does |
 | --- | --- | --- |
-| `tries` | `100` | Max steps per ray |
-| `too_far` | `30.0` | Distance where a ray gives up |
-| `touching` | `0.001` | How close counts as a hit |
-| `bend` | `1.55` | Index of refraction (water is about 1.33, glass 1.5 to 1.6, diamond 2.42) |
+| `march()` | `128` | Max steps per ray |
+| `march()` | `40.0` | Distance where a ray gives up |
+| `march()` | `0.001` | How close counts as a hit |
+| `mainImage()` | `1.45` | Index of refraction, used in both `refract()` calls, so change them together (water is about 1.33, glass 1.5 to 1.6, diamond 2.42) |
 
 ## Background
 
