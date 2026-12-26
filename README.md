@@ -1,24 +1,24 @@
 # Glass sphere shader
 
-A raymarched glass ball floating over a checkered floor, written in GLSL for Shadertoy.
+I started messing with GLSL in early 2025, and this is the coolest thing I've made so far, so I'm posting it. I wrote it in Shadertoy. I used AI to help me plan it. I didn't cheat. It was really easy because smart people figured all of this out in the 90s (and like the 1850s if you consider Mr. Beer).
 
 ![Glass sphere over a checkered floor, with the floor refracted upside down inside it](preview.png)
 
 ## Try it
 
-Go to [shadertoy.com/new](https://www.shadertoy.com/new), paste [`glass_sphere.frag`](glass_sphere.frag) over the default code and hit play. The camera slowly orbits the ball.
+You can go to [shadertoy.com/new](https://www.shadertoy.com/new), make a new shader, paste [`glass_sphere.frag`](glass_sphere.frag) into the box there and run it if you want. You can mess around with the code and see how it works.
 
 ## How it works
 
-There are no 3D models. For every pixel, the code fires a ray out of the camera and works out what it hits.
+For every pixel, we fire a ray out of the camera and try to see what it hits. The way we do that is the signed distance function, SDF. We use that to figure out how far away the point we're looking at is from the surface of the object, in this case our sphere. Inside the sphere, we get a negative value back. It's 0 on the surface and positive outside.
 
-`sd()` is a signed distance function (SDF). It tells you how far any point is from the surface of the sphere: negative inside, zero on the surface, positive outside. `march()` uses that to sphere trace. It moves the ray forward by exactly that distance, over and over, until it's touching the surface or has gone too far. `normalAt()` gets the surface normal from how the SDF changes around a point.
+We take that and run it through the march function, which we use to execute the sphere tracing. It moves the ray forward by the distance we get from the signed distance function, until it's touching the surface or has gone too far.
 
-When a ray hits the glass, part of it bounces off with `reflect()` and part of it bends in with `refract()`. The bent ray walks through the inside of the ball to the back wall and bends again on the way out, so the ball works like a lens and flips the floor upside down. If it hits the inside at too shallow an angle to get out (total internal reflection), it bounces back instead.
+With the reflect function, we can make part of the ray bounce when it hits the glass. And with the refract function, part of it can bend too. The bent ray bends again when it leaves the back of the sphere. So this lets us approximate a lens. Well, I guess it is a lens. But you can see that it flips the floor upside down, which is pretty awesome. I didn't actually realize that it would do this until I made the floor texture.
 
-Light that goes through gets dimmer the more glass it crosses (Beer-Lambert absorption, with red absorbed the most, so the middle has a faint blue-green tint). Schlick's Fresnel approximation sets how much of each pixel is reflection and how much is the view through the glass: about 4% reflection head-on, almost all of it at the edges.
+There's also this thing called total internal reflection, where if the inside gets hit at a flat angle, it bounces right back.
 
-`look()` draws everything that isn't the ball: a checkered floor that fades with distance, and a gradient from `sky()`.
+When the light goes through the glass, it gets dimmer, and that's where the Beer-Lambert absorption comes in. We can give the glass a tint by picking absorption values.
 
 ## Settings
 
